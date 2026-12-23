@@ -1,0 +1,4 @@
+# Bash cannot run scripts checked out with CRLF line endings.
+* text=auto eol=lf
+# cmd.exe scripts keep Windows line endings.
+*.cmd text eol=crlf

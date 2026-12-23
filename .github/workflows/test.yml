@@ -1,0 +1,57 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atelier-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python for archive and JSON checks
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Install Bash 4+ on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+      - name: Verify Bash runtime
+        run: |
+          bash --version
+          bash -c '(( BASH_VERSINFO[0] >= 4 ))'
+      - name: Validate extension example
+        run: |
+          config_dir="$RUNNER_TEMP/atelier-config"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            config_dir="$(cygpath -u "$RUNNER_TEMP")/atelier-config"
+          fi
+          mkdir -p "$config_dir"
+          ATELIER_CONFIG_HOME="$config_dir" bash bin/atelier plugin install examples/extensions/hello-world
+      - name: Run Bash regression suite
+        run: bash tests/run.sh
+      - name: Run native PowerShell 7 checks
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/windows-smoke.ps1
+      - name: Run Windows PowerShell 5.1 compatibility checks
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\tests\windows-smoke.ps1

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Atelier terminal environment manager.
+
+VERSION=5.0.0
+
+if (( BASH_VERSINFO[0] < 4 )); then
+  printf 'atelier: Bash 4 or newer is required.\n' >&2
+  exit 1
+fi
+
+resolve_source() {
+  local source=${BASH_SOURCE[0]} dir link
+  while [ -h "$source" ]; do
+    dir=$(cd -P "$(dirname "$source")" >/dev/null 2>&1 && pwd) || return 1
+    link=$(readlink "$source") || return 1
+    case $link in /*) source=$link ;; *) source=$dir/$link ;; esac
+  done
+  cd -P "$(dirname "$source")/.." >/dev/null 2>&1 && pwd
+}
+
+ROOT=$(resolve_source) || { printf 'atelier: unable to locate installation directory\n' >&2; exit 1; }
+for module in core preset prompt syntax fonts apply doctor studio theme profiles history bundles snapshots terminal plugins library menu; do
+  module_file="$ROOT/lib/$module.sh"
+  [ -r "$module_file" ] || { printf 'atelier: missing module: %s\n' "$module_file" >&2; exit 1; }
+  . "$module_file" || exit 1
+done
+
+main "$@"
